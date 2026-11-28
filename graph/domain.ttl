@@ -96,6 +96,16 @@ bwyd:CQ-004 a bwyd:CompetencyQuestion ;
   dcterms:creator <https://orcid.org/0000-0003-3167-1539> ;
 .
 
+bwyd:CQ-005 a bwyd:CompetencyQuestion ;
+  dcterms:identifier "CQ-005" ;
+  rdfs:seeAlso <https://github.com/DerwenAI/bwyd/wiki/cq#qc-005> ;
+  dcterms:title "Know your pantry"@en ;
+  dcterms:description "What are the items available in your pantry?"@en ;
+  dcterms:isPartOf bwyd:BwydScheme ;
+  dcterms:created "2026-11-28"^^xsd:date ;
+  dcterms:creator <https://orcid.org/0000-0003-3167-1539> ;
+.
+
 
 ######################################################################
 ## relations
