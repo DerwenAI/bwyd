@@ -62,10 +62,17 @@
   skos:exactMatch foodon:03400285 , wd:Q9053 ;
 .
 
+<urn:bwyd:pacoid:super:pastry> a bwyd:Super ;
+  skos:prefLabel "pastry"@en , "pâtisserie"@fr ;
+  skos:definition "Baked products made of dough"@en ;
+  skos:exactMatch foodon:00001212 , wd:Q477248 ;
+.
+
 <urn:bwyd:pacoid:super:quiche> a bwyd:Super ;
   skos:prefLabel "quiche"@en , "quiche"@fr ;
   skos:definition "An oven-baked dish usually made with eggs, milk or cream and other ingredients (e.g. vegetables, meat products, etc.) in a pastry crust"@en ;
   skos:exactMatch foodon:03543945 , wd:Q722595 ;
+  skos:related <urn:bwyd:pacoid:super:pastry> ;
 .
 
 <urn:bwyd:pacoid:super:seafood> a bwyd:Super ;
