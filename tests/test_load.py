@@ -4,7 +4,7 @@
 """
 unit tests:
 
-  * parser
+  * parser loads a Bwyd module
 
 see copyright/license https://github.com/DerwenAI/bwyd/README.md
 """
@@ -13,8 +13,9 @@ import json
 import pathlib
 import sys
 
-EXAMPLES_DIR: pathlib.Path = pathlib.Path(__file__).resolve().parent.parent / "examples"
-sys.path.insert(0, str(EXAMPLES_DIR))
+CONTENT_PATH: pathlib.Path = pathlib.Path(__file__).resolve().parent.parent / "examples"
+sys.path.insert(0, str(CONTENT_PATH))
+
 import bwyd  # pylint: disable=C0413,E0401
 
 
@@ -25,31 +26,41 @@ def test_parser (
     """
 Load a sample file to ensure the parser works correctly.
     """
+    account: str = "pacoid"
+
+    corpus: bwyd.Corpus = bwyd.Corpus(
+        account,
+    )
+
     slug: str = "frozen_gnocchi"
-    gnoc_path: pathlib.Path = EXAMPLES_DIR / f"{slug}.bwyd"
+    bwyd_path: pathlib.Path = CONTENT_PATH / f"{slug}.bwyd"
 
-    dsl: bwyd.Bwyd = bwyd.Bwyd()
-
-    module: bwyd.Module = dsl.parse(
-        gnoc_path,
+    recipe: bwyd.Recipe = corpus.dsl.parse(
+        bwyd_path,
+        corpus.converter,
         slug = slug,
         debug = False, # True
     )
 
-    module.interpret(
+    recipe.interpret(
         debug = False, # True
     )
 
-    obs_data: list = module.get_model()
+    obs_data: list = recipe.get_model(account)
 
     if debug:
         print(json.dumps(obs_data, indent = 2, sort_keys = False,))
 
-    json_path: pathlib.Path = EXAMPLES_DIR / f"{slug}.json"
+    json_path: pathlib.Path = CONTENT_PATH / f"{slug}.json"
     exp_data: dict = json.load(open(json_path, "r", encoding = "utf-8"))  # pylint: disable=R1732
+    identical: bool = sorted(obs_data.items()) == sorted(exp_data.items())
+
+    if not identical:
+        with open(json_path.with_suffix(".fail"), "w", encoding = "utf-8") as fp:
+            fp.write(json.dumps(obs_data, indent = 2, sort_keys = False,))
 
     # compare
-    assert sorted(obs_data.items()) == sorted(exp_data.items())
+    assert identical
 
 
 if __name__ == "__main__":

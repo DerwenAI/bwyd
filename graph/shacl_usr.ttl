@@ -1,0 +1,67 @@
+@prefix bwyd:     <https://github.com/DerwenAI/bwyd/wiki/ns#> .
+
+@prefix rdf:      <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix sh:       <http://www.w3.org/ns/shacl#> .
+@prefix skos:     <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd:      <http://www.w3.org/2001/XMLSchema#> .
+
+
+bwyd:Ingredient_Shape a sh:NodeShape ;
+  sh:targetClass bwyd:Ingredient ;
+  sh:property [
+    sh:path skos:definition ;
+    sh:nodeKind sh:Literal ;
+    sh:datatype rdf:langString ;
+    sh:uniqueLang true ;
+    sh:languageIn ( "en" "fr" ) ;
+    sh:minCount 1 ;
+    ] ; 
+  sh:property [
+    sh:path bwyd:density ;
+    sh:nodeKind sh:Literal ;
+    sh:datatype xsd:float ;
+    sh:minCount 1 ;
+    ] ; 
+.
+
+
+bwyd:Super_Shape a sh:NodeShape ;
+  sh:targetClass bwyd:Super ;
+  sh:property [
+    sh:path skos:prefLabel ;
+    sh:nodeKind sh:Literal ;
+    sh:datatype rdf:langString ;
+    sh:languageIn ( "en" "fr" ) ;
+    sh:minCount 1 ;
+    ] ; 
+  sh:property [
+    sh:path skos:definition ;
+    sh:nodeKind sh:Literal ;
+    sh:datatype rdf:langString ;
+    sh:uniqueLang true ;
+    sh:languageIn ( "en" "fr" ) ;
+    sh:minCount 1 ;
+    ] ; 
+.
+
+
+bwyd:Keyword_Shape a sh:NodeShape ;
+  sh:targetClass bwyd:Keyword ;
+  sh:property [
+    sh:path skos:prefLabel ;
+    sh:nodeKind sh:Literal ;
+    sh:datatype rdf:langString ;
+    sh:languageIn ( "en" "fr" ) ;
+    sh:minCount 1 ;
+    ] ; 
+  sh:property [
+    sh:path skos:definition ;
+    sh:nodeKind sh:Literal ;
+    sh:datatype rdf:langString ;
+    sh:uniqueLang true ;
+    sh:languageIn ( "en" "fr" ) ;
+    sh:minCount 1 ;
+    ] ; 
+.
+
+

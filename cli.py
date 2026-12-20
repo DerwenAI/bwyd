@@ -6,56 +6,29 @@ Convert a corpus of Bywd modules into HTML.
 """
 
 import pathlib
-import sys
-import typing
 
 from icecream import ic
-import requests_cache
 
 import bwyd
 
 
 if __name__ == "__main__":
-    dsl: bwyd.Bwyd = bwyd.Bwyd(
-        config_path = pathlib.Path("config.toml"),
+    ic.configureOutput(
+        noColor = True,
     )
 
-    dsl.extend_converter([
-        #bwyd.Conversion.model_validate({ "symbol": "vodka", "density": 222.4, })
-    ])
+    account: str = "pacoid"
+    content_path: pathlib.Path = pathlib.Path("examples")
 
-
-    ## render each module as HTML
-    corpus: bwyd.Corpus = dsl.build_corpus()
-    dir_path: pathlib.Path = pathlib.Path("examples")
-
-    module_iter: typing.Iterator[ bwyd.Recipe ] = corpus.parse_modules(
-        dir_path,
-        debug = True, # False
+    corpus: bwyd.Corpus = bwyd.Corpus(
+        account,
     )
 
-    modules: list[ bwyd.Recipe ] = []
+    corpus.parse_recipes(content_path)
+    corpus.gen_rdf()
+    corpus.apply_shacl_rules()
+    corpus.build_product_graph()
 
-    for module in module_iter:
-        modules.append(module)
-
-        # render HTML using the Jinja2 template
-        html_path: pathlib.Path = module.path.with_suffix(".html")
-
-        with open(html_path, "w", encoding = "utf-8") as fp:
-            fp.write(module.render_template())
-
-    ## search/discovery support
     corpus.render_discovery(
-        modules,
-        dir_path / "index.html",
+        content_path / "index.html",
     )
-
-
-    ## KG prototype support
-    sys.exit(0)
-
-    graph: bwyd.Graph = corpus.build_graph(modules)
-
-    with open("kg.rdf", "w", encoding = "utf-8") as fp:
-        fp.write(graph.serialize())

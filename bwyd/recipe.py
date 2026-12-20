@@ -18,8 +18,6 @@ import typing
 from icecream import ic  # type: ignore  # pylint: disable=E0401
 from spdx_tools.spdx.validation.spdx_id_validators import is_valid_internal_spdx_id
 import dateutil
-import jinja2
-import minify_html
 import requests_cache
 import spdx_license_list
 import textx  # type: ignore  # pylint: disable=E0401
@@ -33,7 +31,7 @@ from .measure import Converter, \
 from .ops import Note, Dependency, \
     OpsTypes, OpAdd, OpTransfer, OpAction, OpWait, OpHeat, OpChill, OpBake
 
-from .resources import BWYD_SVG, JINJA_PAGE_TEMPLATE, URL_PATTERN
+from .resources import BWYD_SVG, URL_PATTERN
 
 from .structure import Activity, Closure, Post, Ratio
 
@@ -51,7 +49,7 @@ One parsed Bwyd file, AKA "module" or "recipe"
         parse_tree: typing.Any,
         converter: Converter,
         *,
-        slug: typing.Optional[ str ] = None,
+        slug: str | None = None,
         ) -> None:
         """
 Constructor.
@@ -59,16 +57,16 @@ Constructor.
         self.path: pathlib.Path = path
         self.parse_tree: typing.Any = parse_tree
         self.converter: Converter = converter
-        self.slug: typing.Optional[ str ] = slug
+        self.slug: str | None = slug
         self.title: str = ""
         self.text: str = ""
-        self.cites: typing.List[ str ] = []
-        self.posts: typing.List[ Post ] = []
-        self.author: typing.Optional[ str ] = None
-        self.spdx_id: typing.Optional[ str ] = None
-        self.spdx_name: typing.Optional[ str ] = None
-        self.updated: typing.Optional[ datetime.date ] = None
-        self.closures: typing.Dict[ str, Closure ] = OrderedDict()
+        self.cites: list[ str ] = []
+        self.posts: list[ Post ] = []
+        self.author: str | None = None
+        self.spdx_id: str | None = None
+        self.spdx_name: str | None = None
+        self.updated: datetime.date | None = None
+        self.closures: dict[ str, Closure ] = OrderedDict()
 
 
     @classmethod
@@ -112,23 +110,47 @@ Accessor for a thumbnail URL.
         return img_url
 
 
+    def get_license (
+        self,
+        ) -> dict:
+        """
+Format the serialization of the license details.
+        """
+        spdx_license: dict = {
+            "id": self.spdx_id,
+            "name": self.spdx_name,
+        }
+
+        return spdx_license
+
+
     def get_schema_org (
         self,
+        account: str,
         ) -> dict:
         """
 Accessor for composing Schema.org metadata in JSON-LD
 <https://schema.org/Recipe>
         """
+        total_yields: list = self.total_yields()
+        yields: str = ""
+
+        if len(total_yields) > 0:
+            yields = total_yields[0]
+
         frag: dict = {
             "@context": "https://schema.org",
             "@type": "Recipe",
             "name": self.title,
             "description": self.text,
-            "keywords": self.collect_keywords(),
-            "recipeYield": self.total_yields()[0],
+            "keywords": [
+                term["symbol"]
+                for term in self._discovery_terms()
+            ],
+            "recipeYield": yields,
             "recipeIngredient": [
                 measure.humanize_convert(entity.symbol, entity.external, self.converter) + " " + entity.text  # pylint: disable=C0301
-                for entity, measure in self.iter_ingredients()
+                for entity, measure, _ in self._iter_ingredients(account)
             ],
         }
 
@@ -146,7 +168,7 @@ Accessor for composing Schema.org metadata in JSON-LD
 
         if self.author is not None:
             author: str = self.author
-            match: typing.Optional[ re.Match ] = re.match(r"^([\w\s]+).*$", author)
+            match: re.Match | None = re.match(r"^([\w\s]+).*$", author)
 
             if match is not None:
                 author = match.group(1).strip()
@@ -159,27 +181,37 @@ Accessor for composing Schema.org metadata in JSON-LD
         return frag
 
 
-    def get_model (
+    def get_model (  # pylint: disable=W0102
         self,
+        account: str,
+        *,
+        keyword_namespace: dict[ str, dict ] = {},
+        product_map: dict[ str, set[ tuple[ str, str ] ] ] = {},
         ) -> dict:
         """
 Return a list of JSON-friendly dictionary representations,
 one for each parsed Closure.
         """
-        closure_list: typing.List[ dict ] = []
+        closure_list: list[ dict ] = []
+        prep_map: dict[ str, str ] = {}
 
-        for name, closure in self.closures.items():
+        if self.slug in product_map:
+            for pair in product_map[self.slug]:
+                prep_map[pair[0]] = pair[1]
+
+        for num, (name, closure) in enumerate(self.closures.items()):
             dat: dict = {
                 "title": name,
+                "urn": f"closure_{ num + 1 }",
                 "yields": closure.total_yields(intermediaries = True),
                 "text": closure.text,
-                "supers": closure.supers,
-                "keywords": closure.keywords,
+                "supers": closure.annotate_supers(keyword_namespace = keyword_namespace),
+                "keywords": closure.annotate_keywords(keyword_namespace = keyword_namespace),
                 "containers": [ dep.get_model() for dep in closure.containers.values() ],
                 "tools": [ dep.get_model() for dep in closure.tools.values() ],
                 "prep": [ dep.get_model() for dep in closure.ingredients.values() if dep.external ],
                 "ingredients": [ dep.get_model() for dep in closure.ingredients.values() if not dep.external ],  # pylint: disable=C0301
-                "activities": [ activity.get_model(self.converter, pluralize = False) for activity in closure.activities ],  # pylint: disable=C0301
+                "activities": [ activity.get_model(self.converter, prep_map = prep_map, pluralize = False) for activity in closure.activities ],  # pylint: disable=C0301
             }
 
             if closure.ratio is not None:
@@ -187,14 +219,7 @@ one for each parsed Closure.
 
             closure_list.append(dat)
 
-        spdx_license: typing.Optional[ dict ] = None
-        updated: typing.Optional[ str ] = None
-
-        if self.spdx_id is not None:
-            spdx_license = {
-                "id": self.spdx_id,
-                "name": self.spdx_name,
-            }
+        updated: str | None = None
 
         if self.updated is not None:
             updated = self.updated.isoformat()
@@ -204,21 +229,24 @@ one for each parsed Closure.
             "icon": BWYD_SVG,
             "title": self.title,
             "text": self.text,
-            "license": spdx_license,
+            "license": self.get_license(),
             "details": {
                 "serves": self.total_yields(),
                 "duration": self.total_duration(),
-                "keywords": self.collect_keywords(),
+                "keywords": self.annotate_keywords(keyword_namespace = keyword_namespace),
                 "author": self.author,
                 "updated": updated,
             },
-            "ingredients": list(self.tally_ingredients(self.converter)),
+            "ingredients": list(self.tally_ingredients(
+                account,
+                self.converter,
+            )),
             "sources": self.cites,
             "gallery": [ post.url for post in self.posts],
             "image": self.get_image(),
 
             "closures": closure_list,
-            "schema_org": json.dumps(self.get_schema_org()),
+            "schema_org": json.dumps(self.get_schema_org(account)),
         }
 
 
@@ -272,46 +300,6 @@ Helper method to parse one URL.
             print(ex)
 
 
-    def validate (
-        self,
-        ) -> None:
-        """
-Validate the forward references for one Bwyd module.
-        """
-        local_names: typing.Set[ str ] = {
-            product.symbol
-            for closure in self.closures.values()
-            for product in closure.products
-        }
-
-        ic(local_names)
-
-        for closure in self.closures.values():
-            # check for zero reference counts
-            for name, entity in closure.containers.items():
-                if entity.ref_count < 1:
-                    print(f"Container defined but not used: {name}")
-                    print(entity.loc)
-
-            for name, entity in closure.tools.items():
-                if entity.ref_count < 1:
-                    print(f"Tool defined but not used: {name}")
-                    print(entity.loc)
-
-            for name, entity in closure.ingredients.items():
-                if entity.ref_count < 1:
-                    print(f"Ingredient defined but not used: {name}")
-                    print(entity.loc)
-
-            # check for references outside this module
-            for symbol, entity in closure.ingredients.items():
-                if entity.external and symbol not in local_names:
-                    raise BwydParserError(
-                        f"CLOSURE `{symbol}` used but not defined {entity.loc}",
-                        symbol = symbol,
-                    )
-
-
 ######################################################################
 ## parsing methods
 
@@ -362,27 +350,23 @@ Interpret and resolve each dependency: container, tool, ingredient, use.
             )
 
         elif depend_class_name == "Ingredient":
-            # forward reference, to be resolved during this parsing pass
-            dep = Dependency(
+            # ingredient forward reference, to be resolved on a subsequent pass
+            closure.ingredients[depend_parse.symbol] = Dependency(
                 loc = textx.get_location(depend_parse),
                 symbol = depend_parse.symbol,
                 text = depend_parse.text,
                 note = note,
             )
 
-            closure.ingredients[depend_parse.symbol] = dep
-
         elif depend_class_name == "Prep":
-            # external forward reference, to be resolved on a subsequent pass
-            dep = Dependency(
+            # product forward reference, to be resolved on a subsequent pass
+            closure.ingredients[depend_parse.symbol] = Dependency(
                 loc = textx.get_location(depend_parse),
                 symbol = depend_parse.symbol,
                 text = depend_parse.text,
                 external = True,
                 note = note,
             )
-
-            closure.ingredients[depend_parse.symbol] = dep
 
 
     def _interpret_activity (
@@ -467,8 +451,6 @@ Interpret the parse of YIELDS and STORE.
                 )
 
             op.product = product  # type: ignore
-            ic(op, product)
-
             closure.products.append(product)
 
 
@@ -478,7 +460,7 @@ Interpret the parse of YIELDS and STORE.
         op_parse: typing.Any,
         *,
         debug: bool = False,
-        ) -> typing.Optional[ OpsTypes ]:
+        ) -> OpsTypes | None:
         """
 Interpret the steps within an activity.
         """
@@ -499,7 +481,7 @@ Interpret the steps within an activity.
                 )
 
             # resolve local reference
-            entity: typing.Optional[ typing.Any ] = None
+            entity: typing.Any | None = None
 
             if op_parse.symbol in closure.containers:
                 entity = closure.containers[op_parse.symbol]
@@ -520,7 +502,7 @@ Interpret the steps within an activity.
             )
 
         if op_class_name == "Add":
-            # resolve local reference
+            # resolve external local reference
             entity = None
 
             if op_parse.symbol in closure.ingredients:
@@ -564,7 +546,7 @@ Interpret the steps within an activity.
         op_parse: typing.Any,
         *,
         debug: bool = False,
-        ) -> typing.Optional[ OpsTypes ]:
+        ) -> OpsTypes | None:
         """
 Interpret the steps within an activity.
         """
@@ -781,11 +763,12 @@ Interpret the components within a ratio.
 
         for part in ratio_parse.parts:
             if len(part.components) < 1:
-                # resolve local reference
+                # resolve ingredient reference
                 if part.symbol in closure.ingredients:
                     entity: typing.Any = closure.ingredients[part.symbol]
                     entity.ref_count += 1
 
+                    # handle ingredient references in the ratios
                     if part.symbol not in closure.ratio.parts:
                         closure.ratio.parts[part.symbol] = []
 
@@ -832,7 +815,7 @@ Helper method to interpret one Closure.
                 ic(closure.supers)
 
         if closure_parse.keywords is not None and len(closure_parse.keywords) > 0:
-            closure.keywords.extend(closure_parse.keywords)
+            closure.keywords.extend([ key.lower() for key in closure_parse.keywords ])
 
             if debug:
                 ic(closure.keywords)
@@ -920,15 +903,14 @@ Interpret one Bwyd module.
                 debug = debug,
             )
 
-        # validate the resulting parsed module
-        self.validate()
-
 
 ######################################################################
 ## aggregate measures
 
     def total_duration (
         self,
+        *,
+        approximate: bool = False,
         ) -> str:
         """
 Accessor for the total duration of one Bwyd module.
@@ -940,36 +922,77 @@ Accessor for the total duration of one Bwyd module.
             for op in activity.ops
         ]))
 
-        return Duration(
+        duration: Duration = Duration(
             amount = total_sec,
             units = DurationUnits.SECOND.value,
-        ).humanize()
+        )
+
+        if approximate:
+            return duration.approximate()
+
+        return duration.humanize()
 
 
-    def total_yields (
+    def _iter_ingredients (
         self,
-        ) -> typing.List[ str ]:
+        account: str,
+        ) -> typing.Iterator[tuple[ Dependency, Measure, bool ]]:
         """
-Accessor for the total, non-intermediate yields of one Bwyd module.
+Iterator for the aggregate ingredients in one Bwyd module.
         """
-        return [
-            product
-            for closure in self.closures.values()
-            for product in closure.total_yields()
-        ]
+        ing: OrderedDict = OrderedDict()
+        _, _, local_names = self._get_products(account)
+
+        for closure in self.closures.values():  # pylint: disable=R1702
+            for activity in closure.activities:
+                for op in activity.inputs:
+                    needs_prep: bool = False
+
+                    if isinstance(op, OpAdd):
+                        if op.entity.external:
+                            if op.entity.symbol in local_names:
+                                # don't enumerate local intermediate products
+                                continue
+
+                            # flag global products for prep
+                            needs_prep = True
+
+                        name: str = op.entity.symbol
+                        measure: Measure = op.measure
+
+                        if name not in ing:
+                            ing[name] = [
+                                op.entity,
+                                Measure(
+                                    amount = measure.amount,
+                                    units = measure.units,
+                                ),
+                                needs_prep,
+                            ]
+                        elif measure.units == ing[name][1].units:
+                            ing[name][1].amount += measure.amount
+                        else:
+                            error_msg: str = f"wrong units for ingredient list: {measure.units} in {name}"  # pylint: disable=C0301
+                            logging.error(error_msg)
+
+        for entity, measure, needs_prep in ing.values():
+            yield entity, measure, needs_prep
 
 
     def tally_ingredients (
         self,
+        account: str,
         converter: Converter,
         ) -> typing.Iterator[dict[ str, str ]]:
         """
 Iterator for the serialization of aggregate ingredients in one Bwyd module.
         """
-        for entity, measure in self.iter_ingredients():
+        for entity, measure, needs_prep in self._iter_ingredients(account):
             dat: dict = {
                 "amount": measure.humanize(),
+                "symbol": entity.symbol,
                 "text": entity.text,
+                "prep": needs_prep,
             }
 
             conv: str = measure.convert(
@@ -984,79 +1007,206 @@ Iterator for the serialization of aggregate ingredients in one Bwyd module.
             yield dat
 
 
-    def iter_ingredients (
+    def total_yields (
         self,
-        ) -> typing.Iterator[typing.Tuple[ Dependency, Measure ]]:
+        *,
+        mention_product: bool = True,
+        ) -> list[ str ]:
         """
-Iterator for the aggregate ingredients in one Bwyd module.
+Accessor for the total, non-intermediate yields of one Bwyd module.
         """
-        ing: OrderedDict = OrderedDict()
-
-        for closure in self.closures.values():  # pylint: disable=R1702
-            for activity in closure.activities:
-                for op in activity.inputs:
-                    if isinstance(op, OpAdd) and not op.entity.external:
-                        measure: Measure = op.measure
-                        name: str = op.entity.symbol
-
-                        if name not in ing:
-                            ing[name] = [
-                                op.entity,
-                                Measure(
-                                    amount = measure.amount,
-                                    units = measure.units,
-                                ),
-                            ]
-                        elif measure.units == ing[name][1].units:
-                            ing[name][1].amount += measure.amount
-                        else:
-                            error_msg: str = f"wrong units for ingredient list: {measure.units}"
-                            logging.error(error_msg)
-
-        for entity, measure in ing.values():
-            yield entity, measure
+        return [
+            product
+            for closure in self.closures.values()
+            for product in closure.total_yields(mention_product = mention_product)
+        ]
 
 
-    def collect_keywords (
+    def _discovery_terms (
         self,
-        ) -> typing.List[ str ]:
+        ) -> list[dict[ str, str ]]:
         """
-Accessor for the collected keywords in one Bwyd module.
+Accessor for the supers and keywords in one Bwyd module.
         """
-        sup_list: list[ str ] = []
-        key_list: list[ str ] = []
+        sup_list: list[dict[ str, str ]] = []
+        key_list: list[dict[ str, str ]] = []
 
         for closure in self.closures.values():
-            sup_list.extend(closure.supers)
-            key_list.extend(closure.keywords)
+            for symbol in closure.supers:
+                sup_list.append({
+                    "symbol": symbol,
+                    "kind": "super",
+                })
 
-        return sorted(sup_list) + sorted(key_list)
+            for symbol in closure.keywords:
+                key_list.append({
+                    "symbol": symbol,
+                    "kind": "keyword",
+                })
+
+        sort_func: typing.Callable = lambda term: term["symbol"]
+
+        return sorted(sup_list, key = sort_func) + sorted(key_list, key = sort_func)
+
+
+    def annotate_keywords (  # pylint: disable=W0102
+        self,
+        *,
+        keyword_namespace: dict[ str, dict ] = {},
+        ) -> list[ dict[ str, str ] ]:
+        """
+Annotate keywords in this context, using the global namespace.
+        """
+        keyword_struct: list[ dict[ str, str ] ] = []
+
+        for term in self._discovery_terms():
+            definition: str = ""
+
+            if term["symbol"] in keyword_namespace:
+                definition = keyword_namespace.get(term["symbol"]).get("definition")  # type: ignore
+
+            keyword_struct.append({
+                "symbol": term["symbol"],
+                "kind": term["kind"],
+                "definition": definition,
+            })
+
+        return keyword_struct
 
 
 ######################################################################
-## Jinja2 template rendering
+## generate RDF
 
-    def render_template (
+    def _get_products (
         self,
-        *,
-        page_template: jinja2.Template = JINJA_PAGE_TEMPLATE,
-        minify: bool = True,
-        ) -> str:
+        account: str,
+        ) -> tuple[ str, str, dict[ str, Product ]]:
         """
-Load a Jinja2 template and render the data model as HTML,
-which is by default minified.
+Construct the local namespace.
         """
-        html: str = page_template.render(
-            module = self.get_model()
-        )
+        global_ns: str = f"urn:bwyd:{ account }"
+        local_ns: str = f"{ global_ns }:{ self.slug }"
+        local_names: dict[ str, Product ] = {}
 
-        if minify:
-            return minify_html.minify(  # pylint: disable=E1101
-                html,
-                keep_html_and_head_opening_tags = True,
-                minify_css = True,
-                minify_js = True,
-                remove_processing_instructions = True,
+        for num, closure in enumerate(self.closures.values()):
+            for product in closure.products:
+                if product.intermediate:
+                    product.urn = f"{ local_ns }:closure_{ num + 1 }:product:{ product.symbol }"
+                else:
+                    product.urn = f"{ global_ns }:product:{ product.symbol }"
+
+                local_names[product.symbol] = product
+
+        return global_ns, local_ns, local_names
+
+
+    def validate_references (
+        self,
+        account: str,
+        products: dict[ str, Product ],
+        ) -> None:
+        """
+Validate the forward references for one Bwyd module.
+        """
+        # overlay the global product names into local product names
+        # i.e., include local intermediate products
+
+        _, _, local_names = self._get_products(account)
+
+        for symbol, product in products.items():
+            local_names[symbol] = product
+
+        for closure in self.closures.values():
+            # check for zero reference counts
+            for name, entity in closure.containers.items():
+                if entity.ref_count < 1:
+                    print(f"Container defined but not used: {name}")
+                    print(entity.loc)
+
+            for name, entity in closure.tools.items():
+                if entity.ref_count < 1:
+                    print(f"Tool defined but not used: {name}")
+                    print(entity.loc)
+
+            for name, entity in closure.ingredients.items():
+                if entity.ref_count < 1:
+                    print(f"Ingredient defined but not used: {name}")
+                    print(entity.loc)
+
+            # check outside this module to make sure that all of the
+            # forward references have been resolved
+            for symbol, entity in closure.ingredients.items():
+                if entity.external and symbol not in local_names:
+                    raise BwydParserError(
+                        f"CLOSURE `{symbol}` used but not defined {entity.loc}",
+                        symbol = symbol,
+                    )
+
+
+    def gen_rdf (  # pylint: disable=R0914
+        self,
+        account: str,
+        products: dict[ str, Product ],
+        ) -> list[ str ]:
+        """
+Generate RDF modeling from OTTR templates.
+        """
+        global_ns, local_ns, local_names = self._get_products(account)
+
+        for symbol, product in products.items():
+            local_names[symbol] = product
+
+        author: str = self.author  # type: ignore
+        match: re.Match | None = re.match(r"^.*(https\:[\w\.\/]+)\"", author)
+
+        if match is not None:
+            author = match.group(1).strip()
+
+        rdf_data: list[ str ] = [ f"""
+@prefix bwyd:     <https://github.com/DerwenAI/bwyd/wiki/ns#> .
+
+bwyd:Recipe(
+  <{ local_ns }> ,
+  "{ self.title }"@en ,
+  "{ self.text }"@en ,
+  <https://spdx.org/licenses/{self.spdx_id}> ,
+  <{ author }> ,
+  "{ self.updated }"^^xsd:dateTime ,
+) .
+        """.strip() ]
+
+        for post in self.posts:
+            rdf_data.append(f"""
+bwyd:RecipeImage(
+  <{ local_ns }> ,
+  <{ post.url }> ,
+) .
+            """.strip())
+
+        for cite_url in self.cites:
+            rdf_data.append(f"""
+bwyd:RecipeSource(
+  <{ local_ns }> ,
+  <{ cite_url }> ,
+) .
+            """.strip())
+
+        for num, closure in enumerate(self.closures.values()):
+            closure_urn: str = f"{ local_ns }:closure_{ num + 1 }"
+
+            rdf_data.append(f"""
+bwyd:RecipeDepends(
+  <{ local_ns }> ,
+  <{ closure_urn }> ,
+) .
+            """.strip())
+
+            rdf_data.extend(
+                closure.gen_rdf(
+                    global_ns,
+                    local_names,
+                    closure_urn,
+                )
             )
 
-        return html
+        return rdf_data

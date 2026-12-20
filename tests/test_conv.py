@@ -23,11 +23,16 @@ def test_converter (
     """
 Test example conversions.
     """
-    dsl: bwyd.Bwyd = bwyd.Bwyd()
+    account: str = "pacoid"
 
-    ## 25 g sugar == 2 tbsp
+    corpus: bwyd.Corpus = bwyd.Corpus(
+        account,
+    )
 
-    symbol: str = "sugar"
+    ## test conversion:
+    ## 25 g sugar == 1.75 tbsp
+
+    symbol: str = "granulated_sugar"
 
     measure: bwyd.Measure = bwyd.Measure(
         amount = 25.0,
@@ -37,13 +42,13 @@ Test example conversions.
     obs_conv: str = measure.humanize_convert(
         symbol,
         True,
-        dsl.converter,
+        corpus.converter,
     )
 
     if debug:
         print(obs_conv)
 
-    exp_conv: str = "25 g (2 tbsps)"
+    exp_conv: str = "25 g (1 3/4 tbsps)"
 
     # compare
     assert obs_conv == exp_conv

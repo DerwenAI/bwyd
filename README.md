@@ -3,7 +3,12 @@
 A domain specific language (DSL) to assist in taking notes about
 culinary work which is intended to be repeated.
 
-This includes support for running in a Jupyter notebook, plus using
+If you're a home cook, working with recipes from relatives and web
+sites, this project is probably not for you.  However, if you are a
+culinary professional, especially working within a team setting, this
+may be helpful depending on your preferred approaches.
+
+The DSL includes support for running in a Jupyter notebook, plus using
 graph technologies for analytics and preparation planning.
 
 ---
@@ -92,3 +97,15 @@ TBD:
 ./venv/bin/jupyter kernelspec uninstall bwyd
 python3 -m pip uninstall bwyd
 ```
+
+
+<details>
+  <summary>License and Copyright</summary>
+&nbsp;
+
+Source code for **bwyd** plus its logo, documentation, and examples
+have an [MIT license](https://spdx.org/licenses/MIT.html) which is
+succinct and simplifies use in commercial applications.
+
+All materials herein are Copyright © 2024-2026 Derwen, Inc.
+</details>

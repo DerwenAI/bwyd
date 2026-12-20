@@ -31,9 +31,10 @@ An enumeration class representing string literals for Measure units.
     GRAM = "g"
     KILOGRAM = "kg"
 
-OUNCE_PER_POUND: float = 16.0
-CUP_PER_LITER: float = 4.226753
-POUND_PER_GRAM: float = 0.002204623
+OUNCE_PER_POUND: NonNegativeFloat = 16.0
+CUP_PER_LITER: NonNegativeFloat = 4.226753
+POUND_PER_GRAM: NonNegativeFloat = 0.002204623
+MILLILITER_PER_CUP: NonNegativeFloat = 236.5882
 
 
 class DurationUnits (enum.StrEnum):
@@ -44,18 +45,9 @@ An enumeration class representing string literals for Duration units.
     MINUTE = enum.auto()
     HOUR = enum.auto()
     DAY = enum.auto()
+    WEEK = enum.auto()
     MONTH = enum.auto()
     YEAR = enum.auto()
-
-
-NORM_RATIO: typing.Dict[ str, int ] = OrderedDict({
-    DurationUnits.YEAR.value: 60 * 60 * 24 * 365,
-    DurationUnits.MONTH.value: 60 * 60 * 24 * 30,
-    DurationUnits.DAY.value: 60 * 60 * 24,
-    DurationUnits.HOUR.value: 60 * 60,
-    DurationUnits.MINUTE.value: 60,
-    DurationUnits.SECOND.value: 1,
-})
 
 
 class TemperatureUnits (enum.StrEnum):
@@ -71,7 +63,9 @@ PLURAL = inflect.engine()
 
 class Conversion (BaseModel):  # pylint: disable=R0902
     """
-A data class representing one Conversion object.
+A data class representing one Conversion object, used to convert
+measures given in metric mass units to imperial volume units,
+and vice versa.
     """
     symbol: str
     density: PositiveFloat
@@ -79,7 +73,18 @@ A data class representing one Conversion object.
     metric: str = MeasureUnits.GRAM.value
 
 
-Converter = typing.Dict[ str, Conversion ]
+    def grams_to_cups (
+        self,
+        amount: NonNegativeFloat,
+        ) -> NonNegativeFloat:
+        """
+Convert grams to cups, based on the mass density of the material.
+Use the `density` value from the graph, then convert to cups.
+        """
+        return amount / MILLILITER_PER_CUP / self.density
+
+
+Converter = dict[ str, Conversion ]
 
 
 class Humanized (BaseModel):  # pylint: disable=R0902
@@ -88,7 +93,7 @@ A data class representing one humanized Measure object.
     """
     amount: NonNegativeFloat
     human: str
-    units: typing.Optional[ MeasureUnits ]
+    units: MeasureUnits | None
 
 
     def denormalize (
@@ -122,7 +127,7 @@ class Measure (BaseModel):  # pylint: disable=R0902
 A data class representing one parsed Measure object.
     """
     amount: NonNegativeFloat
-    units: typing.Optional[ str ]
+    units: str | None
 
 
     @classmethod
@@ -133,7 +138,7 @@ A data class representing one parsed Measure object.
         """
 Constructor from a `textx` parse object.
         """
-        measure_units: typing.Optional[ str ] | None = None
+        measure_units: str | None = None
 
         if parse.units is not None:
             measure_units = MeasureUnits(parse.units).value
@@ -165,7 +170,7 @@ Denormalize this measure into human-readable form.
         self,
         symbol: str,
         external: bool,
-        converter: typing.Optional[ Converter ],
+        converter: Converter | None,
         *,
         humanize: bool = True,
         ) -> str:
@@ -187,7 +192,7 @@ imperial conversion if available.
                 conv: Conversion = converter[symbol]
 
                 if self.units == conv.metric:
-                    imper_amount: float = self.amount / conv.density
+                    imper_amount: NonNegativeFloat = conv.grams_to_cups(self.amount)
                     human: Humanized = self._humanize_cup(imper_amount)
                     amount += human.denormalize()
 
@@ -230,7 +235,7 @@ imperial conversion if available.
         self,
         symbol: str,
         external: bool,
-        converter: typing.Optional[ Converter ],
+        converter: Converter | None,
         ) -> str:
         """
 Denormalize this measure into human-readable imperial conversion.
@@ -242,7 +247,7 @@ Denormalize this measure into human-readable imperial conversion.
                 conv: Conversion = converter[symbol]
 
                 if self.units == conv.metric:
-                    imper_amount: float = self.amount / conv.density
+                    imper_amount: NonNegativeFloat = conv.grams_to_cups(self.amount)
                     human: Humanized = self._humanize_cup(imper_amount)
                     amount += human.denormalize(is_compound = True)
 
@@ -284,7 +289,7 @@ Denormalize this measure into human-readable imperial conversion.
     @classmethod
     def _humanize_generic (
         cls,
-        amount: float,
+        amount: NonNegativeFloat,
         units: MeasureUnits,
         ) -> Humanized:
         """
@@ -307,7 +312,7 @@ Private method to humanize imperial measurement ratios, for generic case.
     @classmethod
     def _humanize_cup (
         cls,
-        amount: float,
+        amount: NonNegativeFloat,
         ) -> Humanized:
         """
 Private method to humanize imperial measurement ratios, for cup.
@@ -336,7 +341,7 @@ Private method to humanize imperial measurement ratios, for cup.
     @classmethod
     def _humanize_tbsp (
         cls,
-        amount: float,
+        amount: NonNegativeFloat,
         ) -> Humanized:
         """
 Private method to humanize imperial measurement ratios, for tablespoon.
@@ -351,7 +356,7 @@ Private method to humanize imperial measurement ratios, for tablespoon.
         else:
             human = str(Fraction(round(amount, 2)).limit_denominator(denom_limit))
 
-        # plural for teaspoons is too easily confused with tablespoon
+        # NB: plural for teaspoons is *too easily* confused with tablespoon
 
         return Humanized(
             amount = amount,
@@ -363,7 +368,7 @@ Private method to humanize imperial measurement ratios, for tablespoon.
     @classmethod
     def _humanize_tsp (
         cls,
-        amount: float,
+        amount: NonNegativeFloat,
         ) -> Humanized:
         """
 Private method to humanize imperial measurement ratios, for teaspoon.
@@ -390,13 +395,13 @@ Private method to humanize imperial measurement ratios, for teaspoon.
     @classmethod
     def fix_fraction (
         cls,
-        amount: float,
+        amount: NonNegativeFloat,
         ) -> str:
         """
 Humanize fractions representing imperial measurement ratios >= 1.0
         """
         base: int = int(amount)
-        frac: float = amount - float(base)
+        frac: NonNegativeFloat = amount - float(base)
 
         if frac >= 0.9:
             return str(round(amount))
@@ -427,6 +432,15 @@ class Duration (Measure):  # pylint: disable=R0902
     """
 A data class representing one parsed Duration object.
     """
+    NORM_RATIO: typing.ClassVar[dict[ str, int ]] = OrderedDict({
+        DurationUnits.YEAR.value: 60 * 60 * 24 * 365,
+        DurationUnits.MONTH.value: 60 * 60 * 24 * 30,
+        DurationUnits.WEEK.value: 60 * 60 * 24 * 7,
+        DurationUnits.DAY.value: 60 * 60 * 24,
+        DurationUnits.HOUR.value: 60 * 60,
+        DurationUnits.MINUTE.value: 60,
+        DurationUnits.SECOND.value: 1,
+    })
 
 
     @classmethod
@@ -437,7 +451,7 @@ A data class representing one parsed Duration object.
         """
 Constructor from a `textx` parse object.
         """
-        duration_units: typing.Optional[ str ] | None = None
+        duration_units: str | None = None
 
         if parse.units is not None:
             duration_units = DurationUnits(parse.units).value
@@ -450,11 +464,11 @@ Constructor from a `textx` parse object.
 
     def normalize (
         self,
-        ) -> float:
+        ) -> NonNegativeFloat:
         """
-Return this duration normalized into seconds.
+Return this duration measure normalized into seconds.
         """
-        return self.amount * float(NORM_RATIO[self.units])  # type: ignore
+        return self.amount * float(self.NORM_RATIO[self.units])  # type: ignore
 
 
     def humanize (
@@ -466,15 +480,16 @@ Return this duration normalized into seconds.
 Adapted from:
 <https://stackoverflow.com/a/56499010/1698443>
         """
-        (years, remainder) = divmod(self.normalize(), NORM_RATIO[DurationUnits.YEAR.value])
-        (months, remainder) = divmod(remainder, NORM_RATIO[DurationUnits.MONTH.value])
-        (days, remainder) = divmod(remainder, NORM_RATIO[DurationUnits.DAY.value])
-        (hours, remainder) = divmod(remainder, NORM_RATIO[DurationUnits.HOUR.value])
-        (minutes, seconds) = divmod(remainder, NORM_RATIO[DurationUnits.MINUTE.value])
+        (years, remainder) = divmod(self.normalize(), self.NORM_RATIO[DurationUnits.YEAR.value])
+        (months, remainder) = divmod(remainder, self.NORM_RATIO[DurationUnits.MONTH.value])
+        (weeks, remainder) = divmod(remainder, self.NORM_RATIO[DurationUnits.WEEK.value])
+        (days, remainder) = divmod(remainder, self.NORM_RATIO[DurationUnits.DAY.value])
+        (hours, remainder) = divmod(remainder, self.NORM_RATIO[DurationUnits.HOUR.value])
+        (minutes, seconds) = divmod(remainder, self.NORM_RATIO[DurationUnits.MINUTE.value])
 
         cascade: zip = zip(
-            NORM_RATIO.keys(),
-            ( years, months, days, hours, minutes, seconds, ),
+            self.NORM_RATIO.keys(),
+            ( years, months, weeks, days, hours, minutes, seconds, ),
         )
 
         units: list = []
@@ -487,7 +502,32 @@ Adapted from:
                 units.append(f"{int(amount)} {label}")
 
         readable: str = ", ".join(units)
+
         return readable
+
+
+    def approximate (
+        self,
+        ) -> str:
+        """
+Approximate, rounding up to the nearest month, day, hour, ...
+        """
+        total_sec: int = round(self.normalize())
+
+        intervals: list[ DurationUnits ] = [
+            DurationUnits.MONTH,
+            DurationUnits.WEEK,
+            DurationUnits.DAY,
+            DurationUnits.HOUR,
+            DurationUnits.MINUTE,
+        ]
+
+        for interval in intervals:
+            if total_sec >= self.NORM_RATIO[interval.value]:
+                approx, _ = divmod(total_sec, self.NORM_RATIO[interval.value])
+                return f"{ round(approx) }+ { PLURAL.plural(interval) }"
+
+        return self.humanize()
 
 
     def get_model (
@@ -517,7 +557,7 @@ A data class representing one parsed Temperature object.
         """
 Constructor from a `textx` parse object.
         """
-        temperature_units: typing.Optional[ str ] | None = None
+        temperature_units: str | None = None
 
         if parse.units is not None:
             temperature_units = TemperatureUnits(parse.units).value
@@ -531,8 +571,8 @@ Constructor from a `textx` parse object.
     @classmethod
     def celsius_to_fahrenheit (
         cls,
-        amount: float,
-        ) -> float:
+        amount: NonNegativeFloat,
+        ) -> NonNegativeFloat:
         """
 Convert from Celsius to Fahrenheit scale.
         """
@@ -542,8 +582,8 @@ Convert from Celsius to Fahrenheit scale.
     @classmethod
     def fahrenheit_to_celsius (
         cls,
-        amount: float,
-        ) -> float:
+        amount: NonNegativeFloat,
+        ) -> NonNegativeFloat:
         """
 Convert from Fahrenheit to Celsius scale.
         """
@@ -559,7 +599,7 @@ HTML representation.
         html: str = f"{self.amount} °{self.units}"
 
         if self.units == TemperatureUnits.CELSIUS.value:
-            fahr: float = self.celsius_to_fahrenheit(self.amount)
+            fahr: NonNegativeFloat = self.celsius_to_fahrenheit(self.amount)
 
             # round the converted temperature to the nearest 5 °F
             f_deg: int = int(round(fahr / 5.0) * 5.0)
@@ -607,6 +647,7 @@ A data class representing one Product object for a YIELDS directive.
     amount: Measure
     intermediate: bool
     storage: Storage | None = None
+    urn: str | None = None
     ref_count: NonNegativeInt = 0
 
 

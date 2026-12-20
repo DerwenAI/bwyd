@@ -1,0 +1,199 @@
+@prefix bwyd:     <https://github.com/DerwenAI/bwyd/wiki/ns#> .
+
+@prefix foodon:   <http://purl.obolibrary.org/obo/FOODON_> .
+@prefix skos:     <http://www.w3.org/2004/02/skos/core#> .
+@prefix wd:       <http://www.wikidata.org/entity/> .
+
+
+######################################################################
+## superclass annotations
+
+<urn:bwyd:pacoid:super:starch> a bwyd:Super ;
+  skos:prefLabel "starch dish"@en , "amidon"@fr ;
+  skos:definition "Food consisiting largely of a carbohydrate with a large number of glucose units joined by glycosidic bond"@en ;
+  skos:exactMatch wd:Q41534 ;
+.
+
+<urn:bwyd:pacoid:super:condiment> a bwyd:Super ;
+  skos:prefLabel "condiment"@en , "condiment"@fr ;
+  skos:definition "A relish, sauce, or seasoning added to food to impart a particular flavour or to complement the dish"@en ;
+  skos:exactMatch foodon:00001133 , wd:Q2596997 ;
+.
+
+<urn:bwyd:pacoid:super:dessert> a bwyd:Super ;
+  skos:prefLabel "dessert"@en , "dessert"@fr ;
+  skos:definition "A food product served during the dessert course of a meal"@en ;
+  skos:exactMatch foodon:03303220 , wd:Q182940 ;
+.
+
+<urn:bwyd:pacoid:super:dumpling> a bwyd:Super ;
+  skos:prefLabel "dumpling"@en , "raviolis"@fr ;
+  skos:definition "Food that consists of small pieces of dough, optionally with a filling"@en ;
+  skos:exactMatch foodon:Q1854639 , wd:03306619 ;
+.
+
+<urn:bwyd:pacoid:super:eggs> a bwyd:Super ;
+  skos:prefLabel "eggs"@en , "oeufs"@fr ;
+  skos:definition "An organic vessel grown by an animal to carry a possibly fertilized egg cell"@en ;
+  skos:exactMatch foodon:03542948 , wd:Q93189 ;
+.
+
+<urn:bwyd:pacoid:super:muffin> a bwyd:Super ;
+  skos:prefLabel "muffin"@en , "muffin"@fr ;
+  skos:definition "A small, individual-sized, cup-shaped quick bread, often sweetened"@en ;
+  skos:exactMatch foodon:03309530 , wd:Q207220 ;
+.
+
+<urn:bwyd:pacoid:super:pasta> a bwyd:Super ;
+  skos:prefLabel "pasta"@en , "pâtes"@fr ;
+  skos:definition "Italian food made from flour, eggs and water and shaped in different forms, usually cooked and served with a sauce"@en ;
+  skos:exactMatch foodon:03306347 , wd:Q178 ;
+.
+
+<urn:bwyd:pacoid:super:pickles> a bwyd:Super ;
+  skos:prefLabel "pickles"@en , "cornichons"@fr ;
+  skos:definition "Food preserved via anaerobic fermentation in brine or immersion in vinegar"@en ;
+  skos:exactMatch foodon:03544139 , wd:Q1503784 ;
+.
+
+<urn:bwyd:pacoid:super:pudding> a bwyd:Super ;
+  skos:prefLabel "pudding"@en , "pudding"@fr ;
+  skos:definition "Sweetened or unsweetened custard or starch-based pudding; also non-fruit pie filling"@en ;
+  skos:exactMatch foodon:03400285 , wd:Q9053 ;
+.
+
+<urn:bwyd:pacoid:super:pastry> a bwyd:Super ;
+  skos:prefLabel "pastry"@en , "pâtisserie"@fr ;
+  skos:definition "Baked products made of dough"@en ;
+  skos:exactMatch foodon:00001212 , wd:Q477248 ;
+.
+
+<urn:bwyd:pacoid:super:quiche> a bwyd:Super ;
+  skos:prefLabel "quiche"@en , "quiche"@fr ;
+  skos:definition "An oven-baked dish usually made with eggs, milk or cream and other ingredients (e.g. vegetables, meat products, etc.) in a pastry crust"@en ;
+  skos:exactMatch foodon:03543945 , wd:Q722595 ;
+  skos:related <urn:bwyd:pacoid:super:pastry> ;
+.
+
+<urn:bwyd:pacoid:super:seafood> a bwyd:Super ;
+  skos:prefLabel "seafood"@en , "fruit de mer"@fr ;
+  skos:definition "Food from the sea, e.g. fish, shrimp, crab, mussel, seaweed"@en ;
+  skos:exactMatch foodon:03400267 , wd:Q192935 ;
+.
+
+<urn:bwyd:pacoid:super:sauce> a bwyd:Super ;
+  skos:prefLabel "sauce"@en , "sauce"@fr ;
+  skos:definition "Liquid, creaming or semi-solid food served on or used in preparing other foods"@en ;
+  skos:exactMatch foodon:03311146 , wd:Q178359 ;
+.
+
+<urn:bwyd:pacoid:super:gelato> a bwyd:Super ;
+  skos:prefLabel "gelato"@en , "glace"@fr ;
+  skos:definition "An Italian style of dense, rich ice cream"@en ;
+  skos:exactMatch foodon:03305076 , wd:Q1362405 ;
+  skos:broader <urn:bwyd:pacoid:super:dessert> ;
+.
+
+<urn:bwyd:pacoid:super:citrus> a bwyd:Super ;
+  skos:prefLabel "citrus"@en , "agrumes"@fr ;
+  skos:definition "A hesperidium fruit of a plant, such as lemons and oranges, in the Citrus genus"@en ;
+  skos:exactMatch foodon:00003324 , wd:Q81513 ;
+  skos:related <urn:bwyd:pacoid:keyword:acid> ;
+.
+
+
+######################################################################
+## keyword annotations
+
+<urn:bwyd:pacoid:keyword:french> a bwyd:Keyword ;
+  skos:prefLabel "french cuisine"@en , "cuisine français"@fr ;
+  skos:definition "Foods from France"@en ;
+  skos:exactMatch wd:Q6661 ;
+.
+
+<urn:bwyd:pacoid:keyword:italian> a bwyd:Keyword ;
+  skos:prefLabel "italian cuisine"@en , "cuisine italien"@fr ;
+  skos:definition "Foods from Italy"@en ;
+  skos:exactMatch wd:Q192786 ;
+.
+
+<urn:bwyd:pacoid:keyword:japanese> a bwyd:Keyword ;
+  skos:prefLabel "japanese cuisine"@en , "cuisine japonaise"@fr ;
+  skos:definition "Foods from Japan"@en ;
+  skos:exactMatch wd:Q234138 ;
+.
+
+<urn:bwyd:pacoid:keyword:american> a bwyd:Keyword ;
+  skos:prefLabel "american cuisine"@en , "cuisine américaine"@fr ;
+  skos:definition "Foods from the United States"@en ;
+  skos:exactMatch wd:Q40578 ;
+.
+
+<urn:bwyd:pacoid:keyword:california> a bwyd:Keyword ;
+  skos:prefLabel "california cuisine"@en , "cuisine californienne"@fr ;
+  skos:definition "Foods from California"@en ;
+  skos:exactMatch wd:Q1026802 ;
+.
+
+<urn:bwyd:pacoid:keyword:nordic> a bwyd:Keyword ;
+  skos:prefLabel "nordic cuisine"@en , "cuisine nordique"@fr ;
+  skos:definition "Foods from the Nordic countries"@en ;
+  skos:exactMatch wd:Q20892186 ;
+.
+
+<urn:bwyd:pacoid:keyword:breakfast> a bwyd:Keyword ;
+  skos:prefLabel "breakfast"@en , "petit-déjeuner"@fr ;
+  skos:definition "First meal of the day usually eaten in the morning"@en ;
+  skos:exactMatch wd:Q80973 ;
+.
+
+<urn:bwyd:pacoid:keyword:fermented> a bwyd:Keyword ;
+  skos:prefLabel "fermented food"@en , "aliment fermenté"@fr ;
+  skos:definition "Food produced by converting carbohydrates to alcohol or organic acids using microorganisms, e.g., yeasts or bacteria"@en ;
+  skos:exactMatch wd:Q6950796 ;
+.
+
+<urn:bwyd:pacoid:keyword:mains> a bwyd:Keyword ;
+  skos:prefLabel "mains"@en , "plat principal"@fr ;
+  skos:altLabel "main course"@en ;
+  skos:definition "The primary and most substantial dish in a meal"@en ;
+  skos:exactMatch wd:Q772630 ;
+.
+
+<urn:bwyd:pacoid:keyword:gluten_free> a bwyd:Keyword ;
+  skos:prefLabel "gluten-free"@en , "sans gluten"@fr ;
+  skos:definition "A nutritional plan that strictly excludes gluten, which may cause gastrointestinal or other systemic symptoms"@en ;
+  skos:exactMatch wd:Q20057042 ;
+.
+
+<urn:bwyd:pacoid:keyword:vegan> a bwyd:Keyword ;
+  skos:prefLabel "vegan"@en , "végétalien"@fr ;
+  skos:definition "The practice of avoiding all animal products"@en ;
+  skos:exactMatch wd:Q181138 ;
+.
+
+<urn:bwyd:pacoid:keyword:sweet_sour> a bwyd:Keyword ;
+  skos:prefLabel "sweet and sour"@en , "aigre-doux"@fr ;
+  skos:definition "Food combining sweet and sour flavors to provide a balanced and refreshing flavor profile"@en ;
+  skos:exactMatch wd:Q104383007 ;
+  skos:narrower <urn:bwyd:pacoid:keyword:acid> ;
+.
+
+<urn:bwyd:pacoid:keyword:savory> a bwyd:Keyword ;
+  skos:prefLabel "savory"@en , "mets salés"@fr ;
+  skos:altLabel "umami"@en ;
+  skos:definition "Food characterized by a savory flavor profile, also called umami"@en ;
+  skos:exactMatch wd:Q138502922 ;
+.
+
+<urn:bwyd:pacoid:keyword:salty> a bwyd:Keyword ;
+  skos:prefLabel "salty"@en , "salé"@fr ;
+  skos:definition "Food featuring a low-salt signal (a sensation of deliciousness) or a high-salt signal (too much salt)"@en ;
+  skos:closeMatch wd:Q11254 ;
+.
+
+<urn:bwyd:pacoid:keyword:acid> a bwyd:Keyword ;
+  skos:prefLabel "acid"@en , "aigre"@fr ;
+  skos:definition "Food featuring a sour flavor and acidic properties for cooking"@en ;
+  skos:closeMatch wd:Q131312692 ;
+.
