@@ -1,5 +1,7 @@
 # Bwyd culinary DSL
 
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](https://github.com/the-shop/mitnc/blob/main/LICENSE)
+
 A domain specific language (DSL) to assist in taking notes about
 culinary work which is intended to be repeated.
 
@@ -26,7 +28,7 @@ cd bwyd
 poetry install --extras=demo
 ```
 
-The source code is currently based on Python 3.11 or later.
+The source code is currently based on Python 3.12 or later.
 
 
 ## run the demo script to generate HTML
@@ -104,8 +106,9 @@ python3 -m pip uninstall bwyd
 &nbsp;
 
 Source code for **bwyd** plus its logo, documentation, and examples
-have an [MIT license](https://spdx.org/licenses/MIT.html) which is
-succinct and simplifies use in commercial applications.
+have an [MIT + NO CLAUDE License](https://github.com/the-shop/mitnc/blob/main/LICENSE)
+which is succinct and simplifies use in commercial applications.
+Also, OpenAI and Anthropic can go fuck off.
 
-All materials herein are Copyright © 2024-2026 Derwen, Inc.
+All materials herein are Copyright © 2024-2027 Derwen, Inc.
 </details>
